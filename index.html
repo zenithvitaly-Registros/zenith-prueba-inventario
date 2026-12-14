@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zenith Vitaly — Control de Inventario</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Firebase SDK (sincronización en la nube) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      /* Paleta Cálida Pastel Zenith Vitaly */
+      --bg-cream: #FBF8F3;
+      --bg-warm: #F4ECE1;
+      --bg-surface: #FFFDF9;
+      --bg-surface-soft: #F7F2EA;
+
+      --sage-100: #E8EFE8;
+      --sage-200: #D2E0D2;
+      --sage-400: #8DA88E;
+      --sage-600: #5E7D60;
+      --sage-700: #466048;
+
+      --hazelnut-100: #F3E7D8;
+      --hazelnut-200: #E5D1B8;
+      --hazelnut-400: #B99268;
+      --hazelnut-500: #9A7248;
+      --hazelnut-700: #6B4C2C;
+      --hazelnut-800: #4A341E;
+
+      --text-main: #3A2E24;
+      --text-muted: #756556;
+      --text-soft: #968575;
+
+      --border-soft: #E6DACB;
+      --border-sage: #C8D6C8;
+
+      --success-bg: #E7F2E8;
+      --success-text: #39633C;
+      --warn-bg: #FDF3DF;
+      --warn-text: #946218;
+      --danger-bg: #FBEAE8;
+      --danger-text: #9C382E;
+
+      --shadow-sm: 0 2px 10px rgba(107, 76, 44, 0.05);
+      --shadow-md: 0 8px 24px rgba(107, 76, 44, 0.08);
+      --shadow-lg: 0 18px 40px rgba(74, 52, 30, 0.14);
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-pill: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(160deg, var(--bg-cream) 0%, var(--bg-warm) 55%, #EFE6D8 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* Marca de agua de fondo */
+    .watermark-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .watermark-layer img {
+      width: min(56vw, 540px);
+      max-height: 65vh;
+      object-fit: contain;
+      opacity: 0.065;
+      filter: sepia(22%) saturate(85%) brightness(1.04);
+      transform: rotate(-4deg);
+      user-select: none;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 20px 20px 64px;
+    }
+
+    /* Encabezado Principal */
+    .topbar {
+      background: rgba(255, 253, 249, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 16px 22px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-wrap {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--sage-100), var(--hazelnut-100));
+      border: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .brand-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .brand-titles h1 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--hazelnut-800);
+      line-height: 1.05;
+    }
+
+    .brand-titles .slogan {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--sage-700);
+      letter-spacing: 0.03em;
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--sage-100);
+      color: var(--sage-700);
+      border: 1px solid var(--sage-200);
+    }
+
+    .status-pill.cloud {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: #B9DAB9;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Botones */
+    button, .btn {
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 9px 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.14s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--sage-600);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(94, 125, 96, 0.22);
+    }
+
+    .btn-primary:hover {
+      background: var(--sage-700);
+    }
+
+    .btn-hazelnut {
+      background: var(--hazelnut-500);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(154, 114, 72, 0.2);
+    }
+
+    .btn-hazelnut:hover {
+      background: var(--hazelnut-700);
+    }
+
+    .btn-soft {
+      background: var(--bg-surface-soft);
+      color: var(--text-main);
+      border: 1px solid var(--border-soft);
+    }
+
+    .btn-soft:hover {
+      background: var(--hazelnut-100);
+    }
+
+    .btn-sage-soft {
+      background: var(--sage-100);
+      color: var(--sage-700);
+      border: 1px solid var(--sage-200);
+    }
+
+    .btn-sage-soft:hover {
+      background: var(--sage-200);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #F2C9C4;
+    }
+
+    .btn-danger-soft:hover {
+      background: #F6D5D1;
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .btn-qty {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      background: var(--bg-surface-soft);
+      border: 1px solid var(--border-soft);
+      color: var(--hazelnut-800);
+    }
+
+    .btn-qty:hover {
+      background: var(--sage-100);
+      border-color: var(--sage-400);
+    }
+
+    /* Navegación por Módulos */
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .tab-btn {
+      background: rgba(255, 253, 249, 0.84);
+      color: var(--text-muted);
+      border: 1px solid var(--border-soft);
+      padding: 11px 18px;
+      border-radius: var(--radius-md);
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .tab-btn:hover {
+      background: var(--hazelnut-100);
+      color: var(--hazelnut-800);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--sage-600), var(--sage-700));
+      color: #FFFFFF;
+      border-color: var(--sage-700);
+      box-shadow: 0 6px 16px rgba(70, 96, 72, 0.22);
+    }
+
+    /* Tarjetas y Contenedores */
+    .card {
+      background: rgba(255, 253, 249, 0.94);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--hazelnut-800);
+    }
+
+    .card-subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-surface-soft) 100%);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--sage-400);
+    }
+
+    .kpi-card.accent-hazelnut::after {
+      background: var(--hazelnut-400);
+    }
+
+    .kpi-card.accent-warn::after {
+      background: #D49A3A;
+    }
+
+    .kpi-card.accent-danger::after {
+      background: #C65A4E;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 2.1rem;
+      font-weight: 700;
+      color: var(--hazelnut-800);
+      line-height: 1.1;
+    }
+
+    .kpi-meta {
+      font-size: 0.8rem;
+      color: var(--sage-700);
+      margin-top: 6px;
+      font-weight: 500;
+    }
+
+    /* Formularios */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--hazelnut-800);
+    }
+
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      width: 100%;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--sage-600);
+      box-shadow: 0 0 0 3px rgba(141, 168, 142, 0.22);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    /* Filtros */
+    .filters-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      background: var(--bg-surface-soft);
+      border: 1px solid var(--border-soft);
+      padding: 14px;
+      border-radius: var(--radius-md);
+      margin-bottom: 18px;
+    }
+
+    /* Tablas */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th {
+      background: var(--hazelnut-100);
+      color: var(--hazelnut-800);
+      font-weight: 700;
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #F1E8DC;
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: #FCF9F4;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--sage-100);
+      color: var(--sage-700);
+      white-space: nowrap;
+    }
+
+    .badge-hazelnut {
+      background: var(--hazelnut-100);
+      color: var(--hazelnut-700);
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid #F1D9A7;
+    }
+
+    .badge-danger {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #F2C9C4;
+    }
+
+    .qty-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qty-num {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--hazelnut-800);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    /* Tarjetas de alertas en Resumen */
+    .alerts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .alert-panel {
+      background: var(--bg-surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .alert-panel h4 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.25rem;
+      color: var(--hazelnut-800);
+      margin-bottom: 10px;
+    }
+
+    .alert-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .alert-list li {
+      background: var(--bg-surface);
+      border: 1px solid #ECE1D2;
+      border-radius: 10px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    /* Modales */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(58, 46, 36, 0.42);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      max-width: 620px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-head h3 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.5rem;
+      color: var(--hazelnut-800);
+    }
+
+    .code-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      min-height: 120px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--hazelnut-800);
+      color: #FFFDF9;
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .section-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Marca de agua de fondo -->
+  <div class="watermark-layer" aria-hidden="true">
+    <img id="watermarkImg" alt="Marca de agua Zenith Vitaly" />
+  </div>
+
+  <div class="app-shell">
+    <!-- Encabezado -->
+    <header class="topbar">
+      <div class="brand-box">
+        <div class="brand-logo-wrap">
+          <img id="headerLogoImg" alt="Logo Zenith Vitaly" />
+        </div>
+        <div class="brand-titles">
+          <h1>ZENITH VITALY</h1>
+          <div class="slogan">Control de Inventario · Centro de Bienestar Integral</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="storageBadge" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="storageBadgeText">Respaldo Local Activo</span>
+        </span>
+        <button class="btn-soft btn-sm" onclick="exportJSON()" title="Descargar respaldo completo en JSON">
+          ⬇ JSON
+        </button>
+        <button class="btn-soft btn-sm" onclick="document.getElementById('importJsonInput').click()" title="Restaurar desde archivo JSON">
+          ⬆ Restaurar
+        </button>
+        <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none" onchange="importJSON(event)" />
+        <button class="btn-sage-soft btn-sm" onclick="exportCSV()" title="Exportar inventario completo a CSV/Excel">
+          📊 CSV
+        </button>
+        <button class="btn-hazelnut btn-sm" onclick="openSettingsModal()">
+          ⚙ Logo y Nube
+        </button>
+      </div>
+    </header>
+
+    <!-- Navegación por Módulos -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="resumen" onclick="switchTab('resumen')">
+        📊 Resumen General
+      </button>
+      <button class="tab-btn" data-tab="muebles" onclick="switchTab('muebles')">
+        🪑 Muebles y Enseres
+      </button>
+      <button class="tab-btn" data-tab="descartables" onclick="switchTab('descartables')">
+        🩺 Descartable y Médico
+      </button>
+      <button class="tab-btn" data-tab="medicinas" onclick="switchTab('medicinas')">
+        💊 Medicinas
+      </button>
+    </nav>
+
+    <!-- =========================================================
+         1. RESUMEN GENERAL Y ALERTAS
+    ========================================================= -->
+    <section id="tab-resumen" class="tab-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Estado General del Inventario</h2>
+            <p class="card-subtitle">Monitoreo en tiempo real de existencias, stock bajo y fechas de vencimiento de medicinas.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Muebles y Enseres</div>
+            <div class="kpi-value" id="kpiMueblesTotal">0</div>
+            <div class="kpi-meta" id="kpiMueblesUnits">0 unidades registradas</div>
+          </div>
+          <div class="kpi-card accent-hazelnut">
+            <div class="kpi-label">Descartable y Médico</div>
+            <div class="kpi-value" id="kpiDescTotal">0</div>
+            <div class="kpi-meta" id="kpiDescUnits">0 unidades disponibles</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Medicinas Registradas</div>
+            <div class="kpi-value" id="kpiMedTotal">0</div>
+            <div class="kpi-meta" id="kpiMedUnits">0 unidades en stock</div>
+          </div>
+          <div class="kpi-card accent-warn">
+            <div class="kpi-label">Alertas Activas</div>
+            <div class="kpi-value" id="kpiAlertsCount">0</div>
+            <div class="kpi-meta" id="kpiAlertsMeta">Stock bajo o vencimientos</div>
+          </div>
+        </div>
+
+        <div class="alerts-grid">
+          <div class="alert-panel">
+            <h4>⏰ Medicinas por Vencer o Vencidas</h4>
+            <ul id="expiringAlertsList" class="alert-list"></ul>
+          </div>
+          <div class="alert-panel">
+            <h4>📉 Artículos con Stock Bajo</h4>
+            <ul id="lowStockAlertsList" class="alert-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" style="font-size: 1.3rem;">Buscador Global de Inventario</h3>
+            <p class="card-subtitle">Consulta cualquier artículo de los 3 módulos en un solo lugar.</p>
+          </div>
+          <input type="text" id="globalSearchInput" placeholder="Buscar por nombre, lote, ubicación..." style="max-width: 310px;" oninput="renderGlobalSearch()" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Módulo</th>
+                <th>Artículo / Nombre</th>
+                <th>Detalle / Lote / Ubicación</th>
+                <th>Cantidad</th>
+                <th>Vencimiento / Estado</th>
+              </tr>
+            </thead>
+            <tbody id="globalSearchBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. MÓDULO: MUEBLES Y ENSERES
+    ========================================================= -->
+    <section id="tab-muebles" class="tab-section section-hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="muebleFormTitle">Registrar Mueble o Enser</h2>
+            <p class="card-subtitle">Controla camillas, escritorios, sillas, equipos de consultorio y mobiliario general.</p>
+          </div>
+          <button type="button" id="cancelMuebleEditBtn" class="btn-soft btn-sm section-hidden" onclick="resetMuebleForm()">
+            Cancelar edición
+          </button>
+        </div>
+
+        <form id="muebleForm" onsubmit="handleMuebleSubmit(event)">
+          <input type="hidden" id="muebleId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="muebleCodigo">Código / Etiqueta</label>
+              <input type="text" id="muebleCodigo" placeholder="Ej. MOB-001" />
+            </div>
+            <div class="form-group">
+              <label for="muebleNombre">Nombre del mueble o equipo *</label>
+              <input type="text" id="muebleNombre" placeholder="Ej. Camilla hidráulica de examen" required />
+            </div>
+            <div class="form-group">
+              <label for="muebleUbicacion">Ubicación / Área *</label>
+              <input type="text" id="muebleUbicacion" placeholder="Ej. Consultorio 1, Recepción..." required />
+            </div>
+            <div class="form-group">
+              <label for="muebleCantidad">Cantidad *</label>
+              <input type="number" id="muebleCantidad" min="0" value="1" required />
+            </div>
+            <div class="form-group">
+              <label for="muebleEstado">Estado físico *</label>
+              <select id="muebleEstado" required>
+                <option value="Óptimo">Óptimo</option>
+                <option value="Bueno / En uso">Bueno / En uso</option>
+                <option value="En mantenimiento">En mantenimiento</option>
+                <option value="Dañado / Por reemplazar">Dañado / Por reemplazar</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="muebleNotas">Observaciones</label>
+              <textarea id="muebleNotas" placeholder="Características, color, marca, serial o notas..."></textarea>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="submit" class="btn-primary">Guardar Mueble / Enser</button>
+            <button type="button" class="btn-soft" onclick="resetMuebleForm()">Limpiar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" style="font-size: 1.3rem;">Inventario de Muebles y Enseres</h3>
+            <p class="card-subtitle">Listado actualizado del mobiliario del centro.</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <select id="filterMuebleEstado" style="max-width: 200px;" onchange="renderMueblesTable()">
+              <option value="">Todos los estados</option>
+              <option value="Óptimo">Óptimo</option>
+              <option value="Bueno / En uso">Bueno / En uso</option>
+              <option value="En mantenimiento">En mantenimiento</option>
+              <option value="Dañado / Por reemplazar">Dañado / Por reemplazar</option>
+            </select>
+            <input type="text" id="searchMueble" placeholder="Buscar mueble o ubicación..." style="max-width: 240px;" oninput="renderMueblesTable()" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Ubicación</th>
+                <th>Cantidad</th>
+                <th>Estado</th>
+                <th>Observaciones</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="mueblesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. MÓDULO: MATERIAL DESCARTABLE Y MÉDICO
+    ========================================================= -->
+    <section id="tab-descartables" class="tab-section section-hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="descFormTitle">Registrar Material Descartable o Médico</h2>
+            <p class="card-subtitle">Guantes, jeringas, gasas, yelcos, soluciones, batas y suministros clínicos.</p>
+          </div>
+          <button type="button" id="cancelDescEditBtn" class="btn-soft btn-sm section-hidden" onclick="resetDescForm()">
+            Cancelar edición
+          </button>
+        </div>
+
+        <form id="descForm" onsubmit="handleDescSubmit(event)">
+          <input type="hidden" id="descId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="descNombre">Nombre del material *</label>
+              <input type="text" id="descNombre" placeholder="Ej. Guantes de nitrilo talla M" required />
+            </div>
+            <div class="form-group">
+              <label for="descPresentacion">Presentación / Unidad *</label>
+              <input type="text" id="descPresentacion" placeholder="Ej. Caja x 100, Unidad, Paquete" required />
+            </div>
+            <div class="form-group">
+              <label for="descCantidad">Cantidad disponible *</label>
+              <input type="number" id="descCantidad" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="descMinimo">Stock mínimo de alerta *</label>
+              <input type="number" id="descMinimo" min="0" value="5" required />
+            </div>
+            <div class="form-group full">
+              <label for="descNotas">Observaciones</label>
+              <textarea id="descNotas" placeholder="Marca, medida, proveedor o notas..."></textarea>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="submit" class="btn-primary">Guardar Material</button>
+            <button type="button" class="btn-soft" onclick="resetDescForm()">Limpiar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" style="font-size: 1.3rem;">Existencias de Material Descartable y Médico</h3>
+            <p class="card-subtitle">Usa los botones <strong>-</strong> y <strong>+</strong> para ajustar el consumo diario rápidamente.</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <select id="filterDescStock" style="max-width: 190px;" onchange="renderDescTable()">
+              <option value="">Todo el stock</option>
+              <option value="low">Solo stock bajo</option>
+              <option value="ok">Stock adecuado</option>
+            </select>
+            <input type="text" id="searchDesc" placeholder="Buscar material..." style="max-width: 240px;" oninput="renderDescTable()" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th>Presentación</th>
+                <th>Cantidad</th>
+                <th>Stock Mínimo</th>
+                <th>Estado Stock</th>
+                <th>Observaciones</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="descTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. MÓDULO: MEDICINAS (CON FECHA DE VENCIMIENTO)
+    ========================================================= -->
+    <section id="tab-medicinas" class="tab-section section-hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="medFormTitle">Registrar Medicina</h2>
+            <p class="card-subtitle">Control de medicamentos, ampollas, vitaminas y sueros con seguimiento de fecha de vencimiento.</p>
+          </div>
+          <button type="button" id="cancelMedEditBtn" class="btn-soft btn-sm section-hidden" onclick="resetMedForm()">
+            Cancelar edición
+          </button>
+        </div>
+
+        <form id="medForm" onsubmit="handleMedSubmit(event)">
+          <input type="hidden" id="medId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="medNombre">Nombre de la medicina *</label>
+              <input type="text" id="medNombre" placeholder="Ej. Vitamina C 500mg / Ampolla" required />
+            </div>
+            <div class="form-group">
+              <label for="medPresentacion">Presentación / Concentración *</label>
+              <input type="text" id="medPresentacion" placeholder="Ej. Ampolla 5ml, Frasco, Blíster" required />
+            </div>
+            <div class="form-group">
+              <label for="medLote">Lote</label>
+              <input type="text" id="medLote" placeholder="Ej. L-2026A" />
+            </div>
+            <div class="form-group">
+              <label for="medExpiry">Fecha de vencimiento *</label>
+              <input type="date" id="medExpiry" required />
+            </div>
+            <div class="form-group">
+              <label for="medCantidad">Cantidad disponible *</label>
+              <input type="number" id="medCantidad" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="medMinimo">Stock mínimo de alerta *</label>
+              <input type="number" id="medMinimo" min="0" value="5" required />
+            </div>
+            <div class="form-group full">
+              <label for="medNotas">Observaciones / Condiciones de almacenamiento</label>
+              <textarea id="medNotas" placeholder="Laboratorio, refrigeración, uso específico..."></textarea>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="submit" class="btn-primary">Guardar Medicina</button>
+            <button type="button" class="btn-soft" onclick="resetMedForm()">Limpiar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" style="font-size: 1.3rem;">Inventario de Medicinas y Vencimientos</h3>
+            <p class="card-subtitle">Ordenado por fecha de vencimiento más próxima para prevenir pérdidas.</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <select id="filterMedStatus" style="max-width: 215px;" onchange="renderMedTable()">
+              <option value="">Todas las medicinas</option>
+              <option value="expiring">Por vencer (≤ 30 días) o vencidas</option>
+              <option value="expired">Solo vencidas</option>
+              <option value="low">Solo stock bajo</option>
+            </select>
+            <input type="text" id="searchMed" placeholder="Buscar medicina o lote..." style="max-width: 230px;" oninput="renderMedTable()" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Medicina</th>
+                <th>Presentación</th>
+                <th>Lote</th>
+                <th>Fecha de Vencimiento</th>
+                <th>Estado Vencimiento</th>
+                <th>Cantidad</th>
+                <th>Stock Mín.</th>
+                <th>Observaciones</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="medTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- =========================================================
+       MODAL: LOGO Y RESPALDO EN LA NUBE (FIREBASE)
+  ========================================================= -->
+  <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Logo y Respaldo en la Nube</h3>
+        <button class="btn-soft btn-sm" onclick="closeSettingsModal()">✕</button>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <h4 style="color: var(--hazelnut-800); margin-bottom: 6px;">1. Logo de Zenith Vitaly (Cabecera y Marca de Agua)</h4>
+        <p class="card-subtitle" style="margin-bottom: 10px;">
+          Sube tu archivo de logo (PNG, JPG o SVG) para mostrarlo en la cabecera y como marca de agua sutil.
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <input type="file" id="logoUploadInput" accept="image/*" style="max-width: 300px;" onchange="handleLogoUpload(event)" />
+          <button type="button" class="btn-soft btn-sm" onclick="resetDefaultLogo()">Restaurar emblema por defecto</button>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1px solid var(--border-soft); margin: 18px 0;" />
+
+      <div>
+        <h4 style="color: var(--hazelnut-800); margin-bottom: 6px;">2. Sincronización en la Nube (Firebase Firestore)</h4>
+        <p class="card-subtitle" style="margin-bottom: 10px;">
+          Pega tu objeto <code>firebaseConfig</code> (puedes usar el mismo proyecto de Firebase de Zenith Vitaly; el inventario se guarda en su propio documento separado).
+        </p>
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="firebaseWorkspaceId">Identificador de espacio de inventario</label>
+          <input type="text" id="firebaseWorkspaceId" value="zenith-vitaly-inventario" />
+        </div>
+
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="firebaseConfigInput">Configuración de Firebase (JSON)</label>
+          <textarea id="firebaseConfigInput" class="code-area" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "tu-proyecto.firebaseapp.com",
+  "projectId": "tu-proyecto",
+  "storageBucket": "tu-proyecto.firebasestorage.app",
+  "messagingSenderId": "123456",
+  "appId": "1:123456:web:abc"
+}'></textarea>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn-primary" onclick="saveAndConnectFirebase()">Guardar y Conectar Nube</button>
+          <button type="button" class="btn-danger-soft" onclick="disconnectFirebase()">Usar solo respaldo local</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /* =========================================================
+       CLAVES DE ALMACENAMIENTO Y ESTADO INICIAL
+    ========================================================= */
+    const STORAGE_KEY = 'zenith_vitaly_inventory_db_v1';
+    const LOGO_KEY = 'zenith_vitaly_logo_v1';
+    const FIREBASE_CFG_KEY = 'zenith_vitaly_inv_firebase_cfg_v1';
+
+    const DEFAULT_LOGO_DATA_URL = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+        <defs>
+          <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#B99268"/>
+            <stop offset="100%" stop-color="#6B4C2C"/>
+          </linearGradient>
+          <linearGradient id="g2" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#5E7D60"/>
+            <stop offset="100%" stop-color="#9AB49B"/>
+          </linearGradient>
+        </defs>
+        <path d="M44 38 C76 34, 108 24, 114 14 C118 28, 104 44, 62 56 C44 61, 38 72, 48 80 C66 66, 98 46, 118 28 C114 48, 86 74, 52 98 C38 108, 42 122, 56 124 L42 134 C24 128, 22 104, 46 84 C66 68, 88 52, 98 38 C78 44, 56 48, 44 38 Z" fill="url(#g1)"/>
+        <path d="M56 96 C70 96, 80 108, 86 124 C96 100, 112 72, 126 52 C116 80, 98 114, 86 142 C76 120, 66 106, 56 96 Z" fill="url(#g2)"/>
+        <path d="M114 14 C122 8, 134 10, 136 18 C128 20, 120 19, 114 14 Z" fill="#5E7D60"/>
+      </svg>
+    `);
+
+    function createInitialData() {
+      const futureDate = new Date();
+      futureDate.setMonth(futureDate.getMonth() + 8);
+      const sampleExpiry = futureDate.toISOString().split('T')[0];
+
+      return {
+        muebles: [
+          {
+            id: 'mue-1',
+            codigo: 'MOB-001',
+            nombre: 'Camilla clínica ergonómica',
+            ubicacion: 'Consultorio 1',
+            cantidad: 2,
+            estado: 'Óptimo',
+            notas: 'Tapizado beige lavable.'
+          }
+        ],
+        descartables: [
+          {
+            id: 'des-1',
+            nombre: 'Guantes de nitrilo talla M',
+            presentacion: 'Caja x 100 unidades',
+            cantidad: 8,
+            minimo: 4,
+            notas: 'Sin polvo.'
+          },
+          {
+            id: 'des-2',
+            nombre: 'Jeringas descartables 5ml',
+            presentacion: 'Caja x 100 unidades',
+            cantidad: 3,
+            minimo: 5,
+            notas: 'Aguja 21G.'
+          }
+        ],
+        medicinas: [
+          {
+            id: 'med-1',
+            nombre: 'Vitamina C Intravenosa',
+            presentacion: 'Ampolla 500mg / 5ml',
+            lote: 'VC-2026B',
+            expiryDate: sampleExpiry,
+            cantidad: 20,
+            minimo: 6,
+            notas: 'Conservar en lugar fresco y protegido de la luz.'
+          }
+        ],
+        updatedAt: Date.now()
+      };
+    }
+
+    let db = loadLocalDB();
+    let firestoreDb = null;
+    let cloudDocRef = null;
+    let isApplyingRemoteSnapshot = false;
+
+    function loadLocalDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const initial = createInitialData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+          return initial;
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          muebles: Array.isArray(parsed.muebles) ? parsed.muebles : [],
+          descartables: Array.isArray(parsed.descartables) ? parsed.descartables : [],
+          medicinas: Array.isArray(parsed.medicinas) ? parsed.medicinas : [],
+          updatedAt: parsed.updatedAt || Date.now()
+        };
+      } catch (e) {
+        return createInitialData();
+      }
+    }
+
+    async function persistDB(showToastMsg = false) {
+      db.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+
+      if (cloudDocRef && !isApplyingRemoteSnapshot) {
+        try {
+          await cloudDocRef.set(JSON.parse(JSON.stringify(db)));
+          updateStorageBadge(true);
+        } catch (err) {
+          console.error('Error sincronizando con Firebase:', err);
+          showToast('Guardado local. Revisa la conexión a la nube.');
+        }
+      }
+
+      if (showToastMsg) {
+        showToast('Inventario actualizado correctamente');
+      }
+    }
+
+    function updateStorageBadge(isCloudActive) {
+      const badge = document.getElementById('storageBadge');
+      const text = document.getElementById('storageBadgeText');
+      if (isCloudActive) {
+        badge.classList.add('cloud');
+        text.textContent = 'Respaldo en Nube Activo';
+      } else {
+        badge.classList.remove('cloud');
+        text.textContent = 'Respaldo Local Activo';
+      }
+    }
+
+    /* =========================================================
+       LOGO Y MARCA DE AGUA
+    ========================================================= */
+    function initLogo() {
+      const savedLogo = localStorage.getItem(LOGO_KEY) || DEFAULT_LOGO_DATA_URL;
+      applyLogoToUI(savedLogo);
+    }
+
+    function applyLogoToUI(dataUrl) {
+      document.getElementById('headerLogoImg').src = dataUrl;
+      document.getElementById('watermarkImg').src = dataUrl;
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          localStorage.setItem(LOGO_KEY, e.target.result);
+          applyLogoToUI(e.target.result);
+          showToast('Logo actualizado en cabecera y fondo');
+        } catch (err) {
+          showToast('La imagen es muy pesada, intenta con un archivo más liviano.');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetDefaultLogo() {
+      localStorage.removeItem(LOGO_KEY);
+      applyLogoToUI(DEFAULT_LOGO_DATA_URL);
+      document.getElementById('logoUploadInput').value = '';
+      showToast('Emblema restaurado');
+    }
+
+    /* =========================================================
+       NAVEGACIÓN DE PESTAÑAS
+    ========================================================= */
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-section').forEach(sec => {
+        sec.classList.toggle('section-hidden', sec.id !== `tab-${tabName}`);
+      });
+
+      if (tabName === 'resumen') renderSummary();
+      if (tabName === 'muebles') renderMueblesTable();
+      if (tabName === 'descartables') renderDescTable();
+      if (tabName === 'medicinas') renderMedTable();
+    }
+
+    /* =========================================================
+       UTILIDADES DE FECHA, VENCIMIENTO Y FORMATO
+    ========================================================= */
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatDateDisplay(dateStr) {
+      if (!dateStr) return '—';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getExpiryStatus(expiryDateStr) {
+      if (!expiryDateStr) {
+        return { status: 'unknown', label: 'Sin fecha', badgeClass: 'badge-hazelnut', days: null };
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const parts = expiryDateStr.split('-');
+      const exp = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      const diffMs = exp.getTime() - today.getTime();
+      const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+      if (days < 0) {
+        return { status: 'expired', label: `Vencido (${Math.abs(days)}d)`, badgeClass: 'badge-danger', days };
+      }
+      if (days <= 30) {
+        return { status: 'soon', label: days === 0 ? 'Vence hoy' : `Vence en ${days}d`, badgeClass: 'badge-warn', days };
+      }
+      return { status: 'ok', label: 'Vigente', badgeClass: 'badge', days };
+    }
+
+    /* =========================================================
+       2. MÓDULO: MUEBLES Y ENSERES
+    ========================================================= */
+    async function handleMuebleSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('muebleId').value;
+      const codigo = document.getElementById('muebleCodigo').value.trim();
+      const nombre = document.getElementById('muebleNombre').value.trim();
+      const ubicacion = document.getElementById('muebleUbicacion').value.trim();
+      const cantidad = parseInt(document.getElementById('muebleCantidad').value, 10) || 0;
+      const estado = document.getElementById('muebleEstado').value;
+      const notas = document.getElementById('muebleNotas').value.trim();
+
+      if (id) {
+        const item = db.muebles.find(m => m.id === id);
+        if (item) {
+          Object.assign(item, { codigo, nombre, ubicacion, cantidad, estado, notas });
+        }
+      } else {
+        db.muebles.push({
+          id: 'mue-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          codigo,
+          nombre,
+          ubicacion,
+          cantidad,
+          estado,
+          notas
+        });
+      }
+
+      await persistDB(true);
+      resetMuebleForm();
+      renderMueblesTable();
+      renderSummary();
+    }
+
+    function editMueble(id) {
+      const item = db.muebles.find(m => m.id === id);
+      if (!item) return;
+      document.getElementById('muebleId').value = item.id;
+      document.getElementById('muebleCodigo').value = item.codigo || '';
+      document.getElementById('muebleNombre').value = item.nombre;
+      document.getElementById('muebleUbicacion').value = item.ubicacion;
+      document.getElementById('muebleCantidad').value = item.cantidad;
+      document.getElementById('muebleEstado').value = item.estado;
+      document.getElementById('muebleNotas').value = item.notas || '';
+      document.getElementById('muebleFormTitle').textContent = 'Editar Mueble o Enser';
+      document.getElementById('cancelMuebleEditBtn').classList.remove('section-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetMuebleForm() {
+      document.getElementById('muebleForm').reset();
+      document.getElementById('muebleId').value = '';
+      document.getElementById('muebleCantidad').value = 1;
+      document.getElementById('muebleFormTitle').textContent = 'Registrar Mueble o Enser';
+      document.getElementById('cancelMuebleEditBtn').classList.add('section-hidden');
+    }
+
+    async function deleteMueble(id) {
+      if (!confirm('¿Eliminar este mueble o enser del inventario?')) return;
+      db.muebles = db.muebles.filter(m => m.id !== id);
+      await persistDB(true);
+      renderMueblesTable();
+      renderSummary();
+    }
+
+    function renderMueblesTable() {
+      const query = (document.getElementById('searchMueble')?.value || '').trim().toLowerCase();
+      const estadoFilter = document.getElementById('filterMuebleEstado')?.value || '';
+      const tbody = document.getElementById('mueblesTableBody');
+
+      const filtered = db.muebles.filter(m => {
+        if (estadoFilter && m.estado !== estadoFilter) return false;
+        if (!query) return true;
+        return (
+          (m.codigo || '').toLowerCase().includes(query) ||
+          (m.nombre || '').toLowerCase().includes(query) ||
+          (m.ubicacion || '').toLowerCase().includes(query) ||
+          (m.notas || '').toLowerCase().includes(query)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No hay muebles o enseres registrados con este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        let badgeClass = 'badge';
+        if (m.estado === 'En mantenimiento') badgeClass = 'badge badge-warn';
+        if (m.estado === 'Dañado / Por reemplazar') badgeClass = 'badge badge-danger';
+
+        return `
+          <tr>
+            <td><strong>${escapeHTML(m.codigo || '—')}</strong></td>
+            <td><strong>${escapeHTML(m.nombre)}</strong></td>
+            <td>${escapeHTML(m.ubicacion)}</td>
+            <td><strong>${m.cantidad}</strong></td>
+            <td><span class="${badgeClass}">${escapeHTML(m.estado)}</span></td>
+            <td>${escapeHTML(m.notas || '—')}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-soft btn-sm" onclick="editMueble('${m.id}')">✎</button>
+              <button type="button" class="btn-danger-soft btn-sm" onclick="deleteMueble('${m.id}')">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================
+       3. MÓDULO: MATERIAL DESCARTABLE Y MÉDICO
+    ========================================================= */
+    async function handleDescSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('descId').value;
+      const nombre = document.getElementById('descNombre').value.trim();
+      const presentacion = document.getElementById('descPresentacion').value.trim();
+      const cantidad = parseInt(document.getElementById('descCantidad').value, 10) || 0;
+      const minimo = parseInt(document.getElementById('descMinimo').value, 10) || 0;
+      const notas = document.getElementById('descNotas').value.trim();
+
+      if (id) {
+        const item = db.descartables.find(d => d.id === id);
+        if (item) {
+          Object.assign(item, { nombre, presentacion, cantidad, minimo, notas });
+        }
+      } else {
+        db.descartables.push({
+          id: 'des-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          nombre,
+          presentacion,
+          cantidad,
+          minimo,
+          notas
+        });
+      }
+
+      await persistDB(true);
+      resetDescForm();
+      renderDescTable();
+      renderSummary();
+    }
+
+    async function adjustDescQty(id, delta) {
+      const item = db.descartables.find(d => d.id === id);
+      if (!item) return;
+      item.cantidad = Math.max(0, (Number(item.cantidad) || 0) + delta);
+      await persistDB(false);
+      renderDescTable();
+      renderSummary();
+    }
+
+    function editDesc(id) {
+      const item = db.descartables.find(d => d.id === id);
+      if (!item) return;
+      document.getElementById('descId').value = item.id;
+      document.getElementById('descNombre').value = item.nombre;
+      document.getElementById('descPresentacion').value = item.presentacion;
+      document.getElementById('descCantidad').value = item.cantidad;
+      document.getElementById('descMinimo').value = item.minimo;
+      document.getElementById('descNotas').value = item.notas || '';
+      document.getElementById('descFormTitle').textContent = 'Editar Material Descartable o Médico';
+      document.getElementById('cancelDescEditBtn').classList.remove('section-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetDescForm() {
+      document.getElementById('descForm').reset();
+      document.getElementById('descId').value = '';
+      document.getElementById('descCantidad').value = 0;
+      document.getElementById('descMinimo').value = 5;
+      document.getElementById('descFormTitle').textContent = 'Registrar Material Descartable o Médico';
+      document.getElementById('cancelDescEditBtn').classList.add('section-hidden');
+    }
+
+    async function deleteDesc(id) {
+      if (!confirm('¿Eliminar este material del inventario?')) return;
+      db.descartables = db.descartables.filter(d => d.id !== id);
+      await persistDB(true);
+      renderDescTable();
+      renderSummary();
+    }
+
+    function renderDescTable() {
+      const query = (document.getElementById('searchDesc')?.value || '').trim().toLowerCase();
+      const stockFilter = document.getElementById('filterDescStock')?.value || '';
+      const tbody = document.getElementById('descTableBody');
+
+      const filtered = db.descartables.filter(d => {
+        const isLow = Number(d.cantidad) <= Number(d.minimo);
+        if (stockFilter === 'low' && !isLow) return false;
+        if (stockFilter === 'ok' && isLow) return false;
+        if (!query) return true;
+        return (
+          (d.nombre || '').toLowerCase().includes(query) ||
+          (d.presentacion || '').toLowerCase().includes(query) ||
+          (d.notas || '').toLowerCase().includes(query)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No hay materiales descartables registrados con este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(d => {
+        const isLow = Number(d.cantidad) <= Number(d.minimo);
+        const statusBadge = isLow
+          ? `<span class="badge badge-danger">Stock bajo</span>`
+          : `<span class="badge">Disponible</span>`;
+
+        return `
+          <tr>
+            <td><strong>${escapeHTML(d.nombre)}</strong></td>
+            <td>${escapeHTML(d.presentacion)}</td>
+            <td>
+              <div class="qty-control">
+                <button type="button" class="btn-qty" onclick="adjustDescQty('${d.id}', -1)" title="Restar 1">-</button>
+                <span class="qty-num">${d.cantidad}</span>
+                <button type="button" class="btn-qty" onclick="adjustDescQty('${d.id}', 1)" title="Sumar 1">+</button>
+              </div>
+            </td>
+            <td>${d.minimo}</td>
+            <td>${statusBadge}</td>
+            <td>${escapeHTML(d.notas || '—')}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-soft btn-sm" onclick="editDesc('${d.id}')">✎</button>
+              <button type="button" class="btn-danger-soft btn-sm" onclick="deleteDesc('${d.id}')">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================
+       4. MÓDULO: MEDICINAS (CON FECHA DE VENCIMIENTO)
+    ========================================================= */
+    async function handleMedSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('medId').value;
+      const nombre = document.getElementById('medNombre').value.trim();
+      const presentacion = document.getElementById('medPresentacion').value.trim();
+      const lote = document.getElementById('medLote').value.trim();
+      const expiryDate = document.getElementById('medExpiry').value;
+      const cantidad = parseInt(document.getElementById('medCantidad').value, 10) || 0;
+      const minimo = parseInt(document.getElementById('medMinimo').value, 10) || 0;
+      const notas = document.getElementById('medNotas').value.trim();
+
+      if (id) {
+        const item = db.medicinas.find(m => m.id === id);
+        if (item) {
+          Object.assign(item, { nombre, presentacion, lote, expiryDate, cantidad, minimo, notas });
+        }
+      } else {
+        db.medicinas.push({
+          id: 'med-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          nombre,
+          presentacion,
+          lote,
+          expiryDate,
+          cantidad,
+          minimo,
+          notas
+        });
+      }
+
+      await persistDB(true);
+      resetMedForm();
+      renderMedTable();
+      renderSummary();
+    }
+
+    async function adjustMedQty(id, delta) {
+      const item = db.medicinas.find(m => m.id === id);
+      if (!item) return;
+      item.cantidad = Math.max(0, (Number(item.cantidad) || 0) + delta);
+      await persistDB(false);
+      renderMedTable();
+      renderSummary();
+    }
+
+    function editMed(id) {
+      const item = db.medicinas.find(m => m.id === id);
+      if (!item) return;
+      document.getElementById('medId').value = item.id;
+      document.getElementById('medNombre').value = item.nombre;
+      document.getElementById('medPresentacion').value = item.presentacion;
+      document.getElementById('medLote').value = item.lote || '';
+      document.getElementById('medExpiry').value = item.expiryDate || '';
+      document.getElementById('medCantidad').value = item.cantidad;
+      document.getElementById('medMinimo').value = item.minimo;
+      document.getElementById('medNotas').value = item.notas || '';
+      document.getElementById('medFormTitle').textContent = 'Editar Medicina';
+      document.getElementById('cancelMedEditBtn').classList.remove('section-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetMedForm() {
+      document.getElementById('medForm').reset();
+      document.getElementById('medId').value = '';
+      document.getElementById('medCantidad').value = 0;
+      document.getElementById('medMinimo').value = 5;
+      document.getElementById('medFormTitle').textContent = 'Registrar Medicina';
+      document.getElementById('cancelMedEditBtn').classList.add('section-hidden');
+    }
+
+    async function deleteMed(id) {
+      if (!confirm('¿Eliminar esta medicina del inventario?')) return;
+      db.medicinas = db.medicinas.filter(m => m.id !== id);
+      await persistDB(true);
+      renderMedTable();
+      renderSummary();
+    }
+
+    function renderMedTable() {
+      const query = (document.getElementById('searchMed')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('filterMedStatus')?.value || '';
+      const tbody = document.getElementById('medTableBody');
+
+      const sorted = db.medicinas
+        .slice()
+        .sort((a, b) => (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31'));
+
+      const filtered = sorted.filter(m => {
+        const expInfo = getExpiryStatus(m.expiryDate);
+        const isLow = Number(m.cantidad) <= Number(m.minimo);
+
+        if (statusFilter === 'expiring' && expInfo.status !== 'soon' && expInfo.status !== 'expired') return false;
+        if (statusFilter === 'expired' && expInfo.status !== 'expired') return false;
+        if (statusFilter === 'low' && !isLow) return false;
+
+        if (!query) return true;
+        return (
+          (m.nombre || '').toLowerCase().includes(query) ||
+          (m.presentacion || '').toLowerCase().includes(query) ||
+          (m.lote || '').toLowerCase().includes(query) ||
+          (m.notas || '').toLowerCase().includes(query)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No hay medicinas registradas con este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        const expInfo = getExpiryStatus(m.expiryDate);
+        const isLow = Number(m.cantidad) <= Number(m.minimo);
+
+        return `
+          <tr>
+            <td><strong>${escapeHTML(m.nombre)}</strong></td>
+            <td>${escapeHTML(m.presentacion)}</td>
+            <td>${escapeHTML(m.lote || '—')}</td>
+            <td><strong>${formatDateDisplay(m.expiryDate)}</strong></td>
+            <td><span class="badge ${expInfo.badgeClass}">${expInfo.label}</span></td>
+            <td>
+              <div class="qty-control">
+                <button type="button" class="btn-qty" onclick="adjustMedQty('${m.id}', -1)" title="Restar 1">-</button>
+                <span class="qty-num" style="${isLow ? 'color: var(--danger-text);' : ''}">${m.cantidad}</span>
+                <button type="button" class="btn-qty" onclick="adjustMedQty('${m.id}', 1)" title="Sumar 1">+</button>
+              </div>
+            </td>
+            <td>${m.minimo}</td>
+            <td>${escapeHTML(m.notas || '—')}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-soft btn-sm" onclick="editMed('${m.id}')">✎</button>
+              <button type="button" class="btn-danger-soft btn-sm" onclick="deleteMed('${m.id}')">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================
+       1. RESUMEN GENERAL, ALERTAS Y BUSCADOR GLOBAL
+    ========================================================= */
+    function renderSummary() {
+      const mueblesUnits = db.muebles.reduce((acc, m) => acc + (Number(m.cantidad) || 0), 0);
+      const descUnits = db.descartables.reduce((acc, d) => acc + (Number(d.cantidad) || 0), 0);
+      const medUnits = db.medicinas.reduce((acc, m) => acc + (Number(m.cantidad) || 0), 0);
+
+      document.getElementById('kpiMueblesTotal').textContent = db.muebles.length;
+      document.getElementById('kpiMueblesUnits').textContent = `${mueblesUnits} ${mueblesUnits === 1 ? 'unidad' : 'unidades'} en total`;
+
+      document.getElementById('kpiDescTotal').textContent = db.descartables.length;
+      document.getElementById('kpiDescUnits').textContent = `${descUnits} ${descUnits === 1 ? 'unidad' : 'unidades'} disponibles`;
+
+      document.getElementById('kpiMedTotal').textContent = db.medicinas.length;
+      document.getElementById('kpiMedUnits').textContent = `${medUnits} ${medUnits === 1 ? 'unidad' : 'unidades'} en stock`;
+
+      // Alertas de vencimiento en medicinas
+      const expiringMeds = db.medicinas
+        .map(m => ({ ...m, expInfo: getExpiryStatus(m.expiryDate) }))
+        .filter(m => m.expInfo.status === 'expired' || m.expInfo.status === 'soon')
+        .sort((a, b) => (a.expiryDate || '').localeCompare(b.expiryDate || ''));
+
+      const expListEl = document.getElementById('expiringAlertsList');
+      if (!expiringMeds.length) {
+        expListEl.innerHTML = `<li style="color: var(--sage-700); justify-content: center;">Todas las medicinas tienen fecha vigente (+30 días).</li>`;
+      } else {
+        expListEl.innerHTML = expiringMeds.map(m => `
+          <li>
+            <div>
+              <strong>${escapeHTML(m.nombre)}</strong>
+              <div style="font-size:0.78rem; color:var(--text-muted);">Vence: ${formatDateDisplay(m.expiryDate)} · Cant: ${m.cantidad}</div>
+            </div>
+            <span class="badge ${m.expInfo.badgeClass}">${m.expInfo.label}</span>
+          </li>
+        `).join('');
+      }
+
+      // Alertas de stock bajo (Descartables + Medicinas)
+      const lowStockItems = [
+        ...db.descartables
+          .filter(d => Number(d.cantidad) <= Number(d.minimo))
+          .map(d => ({ modulo: 'Descartable', nombre: d.nombre, cantidad: d.cantidad, minimo: d.minimo })),
+        ...db.medicinas
+          .filter(m => Number(m.cantidad) <= Number(m.minimo))
+          .map(m => ({ modulo: 'Medicina', nombre: m.nombre, cantidad: m.cantidad, minimo: m.minimo }))
+      ];
+
+      const lowListEl = document.getElementById('lowStockAlertsList');
+      if (!lowStockItems.length) {
+        lowListEl.innerHTML = `<li style="color: var(--sage-700); justify-content: center;">Sin alertas de stock bajo actualmente.</li>`;
+      } else {
+        lowListEl.innerHTML = lowStockItems.map(item => `
+          <li>
+            <div>
+              <strong>${escapeHTML(item.nombre)}</strong>
+              <div style="font-size:0.78rem; color:var(--text-muted);">${item.modulo} · Mínimo: ${item.minimo}</div>
+            </div>
+            <span class="badge badge-danger">Quedan ${item.cantidad}</span>
+          </li>
+        `).join('');
+      }
+
+      const totalAlerts = expiringMeds.length + lowStockItems.length;
+      document.getElementById('kpiAlertsCount').textContent = totalAlerts;
+      document.getElementById('kpiAlertsMeta').textContent = totalAlerts === 0
+        ? 'Todo en orden'
+        : `${expiringMeds.length} vencimiento(s) · ${lowStockItems.length} stock bajo`;
+
+      renderGlobalSearch();
+    }
+
+    function renderGlobalSearch() {
+      const query = (document.getElementById('globalSearchInput')?.value || '').trim().toLowerCase();
+      const tbody = document.getElementById('globalSearchBody');
+
+      const unified = [
+        ...db.muebles.map(m => ({
+          modulo: '🪑 Muebles y Enseres',
+          nombre: m.nombre,
+          detalle: `${m.codigo ? m.codigo + ' · ' : ''}${m.ubicacion}`,
+          cantidad: m.cantidad,
+          estadoHtml: `<span class="badge">${escapeHTML(m.estado)}</span>`
+        })),
+        ...db.descartables.map(d => {
+          const isLow = Number(d.cantidad) <= Number(d.minimo);
+          return {
+            modulo: '🩺 Descartable y Médico',
+            nombre: d.nombre,
+            detalle: d.presentacion,
+            cantidad: d.cantidad,
+            estadoHtml: isLow ? `<span class="badge badge-danger">Stock bajo (mín. ${d.minimo})</span>` : `<span class="badge">Disponible</span>`
+          };
+        }),
+        ...db.medicinas.map(m => {
+          const expInfo = getExpiryStatus(m.expiryDate);
+          return {
+            modulo: '💊 Medicinas',
+            nombre: m.nombre,
+            detalle: `${m.presentacion}${m.lote ? ' · Lote ' + m.lote : ''}`,
+            cantidad: m.cantidad,
+            estadoHtml: `<span class="badge ${expInfo.badgeClass}">Vence ${formatDateDisplay(m.expiryDate)} (${expInfo.label})</span>`
+          };
+        })
+      ];
+
+      const filtered = unified.filter(item => {
+        if (!query) return true;
+        return (
+          item.modulo.toLowerCase().includes(query) ||
+          item.nombre.toLowerCase().includes(query) ||
+          item.detalle.toLowerCase().includes(query)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No se encontraron artículos con ese término.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr>
+          <td><span class="badge badge-hazelnut">${item.modulo}</span></td>
+          <td><strong>${escapeHTML(item.nombre)}</strong></td>
+          <td>${escapeHTML(item.detalle)}</td>
+          <td><strong>${item.cantidad}</strong></td>
+          <td>${item.estadoHtml}</td>
+        </tr>
+      `).join('');
+    }
+
+    /* =========================================================
+       EXPORTACIÓN Y RESPALDO LOCAL (JSON Y CSV)
+    ========================================================= */
+    function exportJSON() {
+      const payload = {
+        app: 'Zenith Vitaly - Control de Inventario',
+        exportedAt: new Date().toISOString(),
+        data: db
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `zenith-vitaly-inventario-${new Date().toISOString().slice(0, 10)}.json`);
+      showToast('Respaldo JSON de inventario descargado');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const incoming = parsed.data ? parsed.data : parsed;
+          if (!Array.isArray(incoming.muebles) && !Array.isArray(incoming.medicinas)) {
+            throw new Error('Formato inválido');
+          }
+          db = {
+            muebles: Array.isArray(incoming.muebles) ? incoming.muebles : [],
+            descartables: Array.isArray(incoming.descartables) ? incoming.descartables : [],
+            medicinas: Array.isArray(incoming.medicinas) ? incoming.medicinas : [],
+            updatedAt: Date.now()
+          };
+          await persistDB(true);
+          renderAll();
+        } catch (err) {
+          showToast('El archivo JSON no tiene un formato válido de inventario');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCSV() {
+      const headers = ['Modulo', 'Codigo/Lote', 'Nombre', 'Ubicacion/Presentacion', 'Cantidad', 'Stock Minimo', 'Fecha Vencimiento', 'Estado', 'Observaciones'];
+      const rows = [
+        ...db.muebles.map(m => ['Muebles y Enseres', m.codigo || '', m.nombre, m.ubicacion, m.cantidad, '', '', m.estado, (m.notas || '').replace(/\n/g, ' ')]),
+        ...db.descartables.map(d => ['Descartable y Medico', '', d.nombre, d.presentacion, d.cantidad, d.minimo, '', Number(d.cantidad) <= Number(d.minimo) ? 'Stock bajo' : 'Disponible', (d.notas || '').replace(/\n/g, ' ')]),
+        ...db.medicinas.map(m => ['Medicinas', m.lote || '', m.nombre, m.presentacion, m.cantidad, m.minimo, m.expiryDate || '', getExpiryStatus(m.expiryDate).label, (m.notas || '').replace(/\n/g, ' ')])
+      ];
+
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, `zenith-vitaly-inventario-${new Date().toISOString().slice(0, 10)}.csv`);
+      showToast('Archivo CSV de inventario exportado');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /* =========================================================
+       CONFIGURACIÓN DE FIREBASE (RESPALDO EN LA NUBE)
+    ========================================================= */
+    function openSettingsModal() {
+      const savedCfg = localStorage.getItem(FIREBASE_CFG_KEY);
+      if (savedCfg) {
+        try {
+          const parsed = JSON.parse(savedCfg);
+          document.getElementById('firebaseWorkspaceId').value = parsed.workspaceId || 'zenith-vitaly-inventario';
+          document.getElementById('firebaseConfigInput').value = JSON.stringify(parsed.config, null, 2);
+        } catch (e) {}
+      }
+      document.getElementById('settingsModal').classList.add('open');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.remove('open');
+    }
+
+    function parseLooseConfig(rawText) {
+      const trimmed = rawText.trim().replace(/;$/, '');
+      try {
+        return JSON.parse(trimmed);
+      } catch (e) {
+        const normalized = trimmed
+          .replace(/(\w+)\s*:/g, '"$1":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, '}');
+        return JSON.parse(normalized);
+      }
+    }
+
+    async function saveAndConnectFirebase() {
+      const rawCfg = document.getElementById('firebaseConfigInput').value;
+      const workspaceId = (document.getElementById('firebaseWorkspaceId').value || 'zenith-vitaly-inventario').trim();
+
+      if (!rawCfg.trim()) {
+        showToast('Pega primero tu configuración de Firebase');
+        return;
+      }
+
+      try {
+        const config = parseLooseConfig(rawCfg);
+        if (!config.apiKey || !config.projectId) {
+          throw new Error('Faltan apiKey o projectId');
+        }
+        localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify({ config, workspaceId }));
+        connectFirebaseIfConfigured();
+        await persistDB(true);
+        closeSettingsModal();
+      } catch (err) {
+        showToast('No se pudo leer la configuración. Revisa las llaves { ... }.');
+      }
+    }
+
+    function disconnectFirebase() {
+      localStorage.removeItem(FIREBASE_CFG_KEY);
+      cloudDocRef = null;
+      updateStorageBadge(false);
+      showToast('Nube desconectada. Sigues usando respaldo local.');
+      closeSettingsModal();
+    }
+
+    function connectFirebaseIfConfigured() {
+      const saved = localStorage.getItem(FIREBASE_CFG_KEY);
+      if (!saved || typeof firebase === 'undefined') {
+        updateStorageBadge(false);
+        return;
+      }
+
+      try {
+        const { config, workspaceId } = JSON.parse(saved);
+        const appName = 'zenith_vitaly_inv_' + (config.projectId || 'default');
+        const existingApp = firebase.apps.find(a => a.name === appName);
+        const app = existingApp || firebase.initializeApp(config, appName);
+        firestoreDb = app.firestore();
+        cloudDocRef = firestoreDb.collection('zenith_vitaly_workspaces').doc(workspaceId || 'zenith-vitaly-inventario');
+
+        updateStorageBadge(true);
+
+        cloudDocRef.onSnapshot(doc => {
+          if (!doc.exists) return;
+          const remote = doc.data();
+          if (remote && (remote.updatedAt || 0) > (db.updatedAt || 0)) {
+            isApplyingRemoteSnapshot = true;
+            db = {
+              muebles: Array.isArray(remote.muebles) ? remote.muebles : [],
+              descartables: Array.isArray(remote.descartables) ? remote.descartables : [],
+              medicinas: Array.isArray(remote.medicinas) ? remote.medicinas : [],
+              updatedAt: remote.updatedAt || Date.now()
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            renderAll();
+            isApplyingRemoteSnapshot = false;
+          }
+        });
+      } catch (err) {
+        console.error('Error iniciando Firebase:', err);
+        updateStorageBadge(false);
+      }
+    }
+
+    /* =========================================================
+       TOAST E INICIALIZACIÓN GENERAL
+    ========================================================= */
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderMueblesTable();
+      renderDescTable();
+      renderMedTable();
+    }
+
+    (function init() {
+      initLogo();
+      renderAll();
+      connectFirebaseIfConfigured();
+    })();
+  </script>
+</body>
+</html>
